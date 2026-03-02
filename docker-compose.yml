@@ -1,0 +1,66 @@
+version: '3.8'
+
+services:
+  # Database Service
+  db:
+    image: mongo:latest
+    container_name: mongodb_container
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+
+  # Backend Service
+  backend:
+    build: ./backend
+    container_name: backend_container
+    ports:
+      - "3000:3000"
+    environment:
+      - MONGO_URI=mongodb://db:27017/tasks
+    depends_on:
+      - db
+
+  # Monitoring Service (Prometheus)
+  prometheus:
+    image: prom/prometheus
+    container_name: prometheus_container
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--web.external-url=/metrics-ui/' # Ye line Prometheus ko 404 se bachayegi
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9091:9090"
+
+# Grafana Service
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana_container
+    ports:
+      - "3001:3000"  # Hum host ka 3001 use kar rahe hain kyunke 3000 backend le chuka hai
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SERVER_DOMAIN=localhost
+      - GF_SERVER_ROOT_URL=%(protocol)s://%(domain)s:%(http_port)s/grafana/
+      - GF_SERVER_SERVE_FROM_SUB_PATH=true
+    depends_on:
+      - prometheus
+
+# Nginx Service
+  nginx:
+     image: nginx:latest
+     container_name: nginx_proxy
+     ports:
+      - "80:80"
+     volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+     depends_on:
+      - backend
+      - grafana
+      - prometheus
+
+volumes:
+  mongo-data:
+
+
